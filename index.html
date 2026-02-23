@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="節煙モニター">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0a0a">
+<title>🚬 節煙モニター</title>
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22%E7%AF%80%E7%85%99%E3%83%A2%E3%83%8B%E3%82%BF%E3%83%BC%22%2C%22short_name%22%3A%22%E7%AF%80%E7%85%99%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230a0a0a%22%2C%22theme_color%22%3A%22%230a0a0a%22%7D">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a; --panel: #111; --border: #2a2a2a;
+    --yellow: #f5c518; --orange: #ff6b00; --red: #ff2020;
+    --green: #00c85a; --text: #e8e8e8; --dim: #666;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--text); font-family: 'Noto Sans JP', sans-serif; min-height: 100vh; overflow-x: hidden; }
+  .container { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; padding: 0 16px calc(140px + env(safe-area-inset-bottom)); }
+  .smoke-bg { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: hidden; }
+  .smoke-particle { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgba(180,180,180,0.07), transparent); animation: floatUp linear infinite; }
+  @keyframes floatUp { 0% { transform: translateY(100vh) scale(0.3) rotate(0deg); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 0.3; } 100% { transform: translateY(-200px) scale(1.5) rotate(360deg); opacity: 0; } }
+  .header { text-align: center; padding: calc(20px + env(safe-area-inset-top)) 0 16px; border-bottom: 1px solid var(--border); }
+  .header-title { font-family: 'Bebas Neue', sans-serif; font-size: 38px; letter-spacing: 4px; color: var(--yellow); text-shadow: 0 0 30px rgba(245,197,24,0.4); }
+  .header-sub { font-size: 11px; color: var(--dim); letter-spacing: 2px; margin-top: 2px; }
+  .count-display { background: var(--panel); border: 2px solid var(--border); border-radius: 20px; padding: 24px 20px; margin: 20px 0 16px; text-align: center; position: relative; overflow: hidden; }
+  .count-display::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at top, rgba(245,197,24,0.05), transparent 60%); }
+  .count-number { font-family: 'Bebas Neue', sans-serif; font-size: 96px; line-height: 1; color: var(--yellow); text-shadow: 0 0 40px rgba(245,197,24,0.5); }
+  .count-number.bump { animation: bump 0.3s ease; }
+  @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.15); } 100% { transform: scale(1); } }
+  .count-label { font-size: 13px; color: var(--dim); letter-spacing: 3px; margin-top: -4px; }
+  .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .stat-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 12px; text-align: center; }
+  .stat-value { font-family: 'Bebas Neue', sans-serif; font-size: 26px; color: var(--text); letter-spacing: 1px; }
+  .stat-label { font-size: 10px; color: var(--dim); margin-top: 2px; letter-spacing: 1px; }
+  .cost-section { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 16px; position: relative; overflow: hidden; }
+  .cost-section::after { content: '¥'; position: absolute; right: -10px; top: -10px; font-family: 'Bebas Neue', sans-serif; font-size: 100px; color: rgba(255,107,0,0.06); pointer-events: none; }
+  .cost-title { font-size: 10px; color: var(--dim); letter-spacing: 3px; margin-bottom: 8px; }
+  .cost-today { font-family: 'Bebas Neue', sans-serif; font-size: 42px; color: var(--orange); text-shadow: 0 0 20px rgba(255,107,0,0.4); }
+  .cost-total-row { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .cost-total-label { font-size: 11px; color: var(--dim); }
+  .cost-total-value { font-family: 'Bebas Neue', sans-serif; font-size: 24px; color: var(--red); text-shadow: 0 0 15px rgba(255,32,32,0.4); }
+  .goal-warning { background: rgba(255,32,32,0.1); border: 2px solid var(--red); border-radius: 14px; padding: 14px; text-align: center; margin-bottom: 16px; display: none; animation: pulse-red 1.5s ease infinite; }
+  .goal-warning.show { display: block; }
+  @keyframes pulse-red { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,32,32,0.4); } 50% { box-shadow: 0 0 0 8px rgba(255,32,32,0); } }
+  .goal-warning-text { font-size: 18px; font-weight: 900; color: var(--red); }
+  .goal-warning-sub { font-size: 12px; color: #ff6060; margin-top: 4px; }
+  .horror-msg { background: rgba(255,32,32,0.08); border: 1px solid rgba(255,32,32,0.3); border-radius: 12px; padding: 12px 14px; font-size: 13px; color: var(--red); text-align: center; margin-bottom: 16px; line-height: 1.6; animation: glitch 5s infinite; display: none; }
+  .horror-msg.show { display: block; }
+  @keyframes glitch { 0%, 95%, 100% { transform: none; } 96% { transform: skewX(-2deg); } 97% { transform: skewX(2deg); } }
+  .section-label { font-size: 9px; color: var(--dim); letter-spacing: 3px; margin-bottom: 8px; }
+  .things-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+  .thing-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px 8px; text-align: center; }
+  .thing-icon { font-size: 20px; }
+  .thing-value { font-family: 'Bebas Neue', sans-serif; font-size: 18px; color: var(--orange); margin: 2px 0; }
+  .thing-label { font-size: 9px; color: var(--dim); }
+  .install-banner { background: linear-gradient(135deg, rgba(245,197,24,0.15), rgba(245,197,24,0.05)); border: 1px solid rgba(245,197,24,0.3); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; display: none; }
+  .install-banner.show { display: flex; align-items: center; gap: 12px; }
+  .install-banner-text { flex: 1; font-size: 12px; line-height: 1.6; color: #ccc; }
+  .install-banner-text strong { color: var(--yellow); display: block; margin-bottom: 2px; }
+  .install-banner-close { font-size: 18px; color: var(--dim); cursor: pointer; padding: 4px; }
+  .smoke-btn-wrap { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; display: flex; justify-content: center; z-index: 100; gap: 12px; padding: 16px 20px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(to top, rgba(10,10,10,0.98) 60%, transparent); }
+  .btn-smoke { flex: 1; max-width: 300px; background: linear-gradient(135deg, #ff6b00, #ff2020); border: none; border-radius: 20px; padding: 20px 0; font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 3px; color: white; box-shadow: 0 8px 32px rgba(255,107,0,0.4); cursor: pointer; transition: transform 0.1s; position: relative; overflow: hidden; }
+  .btn-smoke:active { transform: scale(0.95); }
+  .btn-smoke::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,0.15), transparent); border-radius: inherit; }
+  .btn-settings { width: 64px; background: var(--panel); border: 1px solid var(--border); border-radius: 20px; font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .undo-btn { position: fixed; bottom: calc(120px + env(safe-area-inset-bottom)); right: 20px; background: var(--panel); border: 1px solid var(--border); border-radius: 50%; width: 48px; height: 48px; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 100; opacity: 0; transition: opacity 0.3s; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+  .undo-btn.show { opacity: 1; pointer-events: all; }
+  .settings-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 200; align-items: flex-end; }
+  .settings-overlay.show { display: flex; }
+  .settings-panel { background: #141414; border-top: 1px solid var(--border); border-radius: 24px 24px 0 0; padding: 24px 20px calc(32px + env(safe-area-inset-bottom)); width: 100%; max-width: 480px; margin: 0 auto; animation: slideUp 0.3s ease; }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .settings-handle { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 24px; }
+  .settings-title { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 3px; color: var(--yellow); margin-bottom: 20px; }
+  .setting-row { margin-bottom: 16px; }
+  .setting-label { font-size: 11px; color: var(--dim); letter-spacing: 2px; margin-bottom: 6px; }
+  .setting-input { width: 100%; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 18px; color: var(--text); font-family: 'Noto Sans JP', sans-serif; outline: none; }
+  .setting-input:focus { border-color: var(--yellow); }
+  .btn-reset { width: 100%; background: transparent; border: 1px solid rgba(255,32,32,0.4); border-radius: 12px; padding: 14px; color: var(--red); font-size: 15px; cursor: pointer; margin-top: 8px; letter-spacing: 1px; }
+  .btn-close { width: 100%; background: var(--yellow); border: none; border-radius: 12px; padding: 14px; color: #000; font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 2px; cursor: pointer; margin-top: 12px; }
+  .ripple { position: fixed; border-radius: 50%; background: rgba(255,107,0,0.3); animation: rippleAnim 0.6s ease-out forwards; pointer-events: none; z-index: 99; }
+  @keyframes rippleAnim { 0% { width:0; height:0; opacity:1; transform:translate(-50%,-50%) scale(0); } 100% { width:200px; height:200px; opacity:0; transform:translate(-50%,-50%) scale(1); } }
+  .milestone { position: fixed; top: 50%; left: 50%; font-family: 'Bebas Neue', sans-serif; font-size: 56px; color: var(--red); text-shadow: 0 0 40px rgba(255,32,32,0.8); pointer-events: none; z-index: 300; animation: milestoneAnim 1.5s ease forwards; white-space: nowrap; text-align: center; }
+  @keyframes milestoneAnim { 0% { opacity:0; transform:translate(-50%,-50%) scale(0.5); } 20% { opacity:1; transform:translate(-50%,-50%) scale(1.1); } 70% { opacity:1; transform:translate(-50%,-50%) scale(1); } 100% { opacity:0; transform:translate(-50%,-50%) scale(0.9) translateY(-40px); } }
+</style>
+</head>
+<body>
+<div class="smoke-bg" id="smokeBg"></div>
+<div class="container">
+  <div class="header">
+    <div class="header-title">🚬 節煙モニター</div>
+    <div class="header-sub">あなたの肺と財布を見守っています</div>
+  </div>
+  <div class="install-banner" id="installBanner">
+    <div class="install-banner-text">
+      <strong>📲 ホーム画面に追加できます</strong>
+      Safari下部の 共有ボタン（□↑）→「ホーム画面に追加」でアプリ化！
+    </div>
+    <div class="install-banner-close" onclick="dismissBanner()">✕</div>
+  </div>
+  <div class="goal-warning" id="goalWarning">
+    <div class="goal-warning-text" id="goalWarningText">⚠️ 目標オーバー！</div>
+    <div class="goal-warning-sub" id="goalWarningSub"></div>
+  </div>
+  <div class="count-display">
+    <div class="count-number" id="countNum">0</div>
+    <div class="count-label">本 吸った</div>
+  </div>
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-value" id="lastTime">--:--</div><div class="stat-label">前回から経過</div></div>
+    <div class="stat-card"><div class="stat-value" id="avgTime">--:--</div><div class="stat-label">平均間隔</div></div>
+  </div>
+  <div class="cost-section">
+    <div class="cost-title">TODAY'S DAMAGE</div>
+    <div class="cost-today" id="costToday">¥0</div>
+    <div class="cost-total-row">
+      <div class="cost-total-label">累計（全セッション）🔥</div>
+      <div class="cost-total-value" id="costTotal">¥0</div>
+    </div>
+  </div>
+  <div class="section-label">このお金で何が買えた？（累計）</div>
+  <div class="things-row">
+    <div class="thing-card"><div class="thing-icon">☕</div><div class="thing-value" id="thingCoffee">0</div><div class="thing-label">カフェラテ</div></div>
+    <div class="thing-card"><div class="thing-icon">🍜</div><div class="thing-value" id="thingRamen">0</div><div class="thing-label">ラーメン</div></div>
+    <div class="thing-card"><div class="thing-icon">🍺</div><div class="thing-value" id="thingBeer">0</div><div class="thing-label">ビール</div></div>
+  </div>
+  <div class="horror-msg" id="horrorMsg"></div>
+</div>
+<button class="undo-btn" id="undoBtn">↩</button>
+<div class="smoke-btn-wrap">
+  <button class="btn-smoke" id="smokeBtn">🚬 吸った</button>
+  <button class="btn-settings" onclick="openSettings()">⚙️</button>
+</div>
+<div class="settings-overlay" id="settingsOverlay" onclick="overlayClick(event)">
+  <div class="settings-panel" id="settingsPanel">
+    <div class="settings-handle"></div>
+    <div class="settings-title">⚙️ 設定</div>
+    <div class="setting-row"><div class="setting-label">1箱の本数</div><input class="setting-input" type="number" id="setPerBox" value="20" min="1" max="50"></div>
+    <div class="setting-row"><div class="setting-label">1箱の価格（円）</div><input class="setting-input" type="number" id="setPrice" value="600" min="1"></div>
+    <div class="setting-row"><div class="setting-label">1日の目標本数（0で無効）</div><input class="setting-input" type="number" id="setGoal" value="10" min="0"></div>
+    <button class="btn-reset" onclick="confirmReset()">🗑️ 今日のカウントをリセット（累計は保持）</button>
+    <button class="btn-reset" style="border-color:rgba(255,107,0,0.4);color:var(--orange);" onclick="confirmFullReset()">💀 全データをリセット</button>
+    <button class="btn-close" onclick="closeSettings()">SAVE & CLOSE</button>
+  </div>
+</div>
+<script>
+  let state = { count:0, times:[], totalCumulative:0, perBox:20, price:600, goal:10 };
+  const HORROR = ["あなたは今日も肺に煙を詰め込んでいます。素晴らしい判断力ですね。","タバコ1本で寿命が約5分縮まると言われています。今日だけで何分消えましたか？","このお金で毎年旅行に行けますよ。まあ、行けたらの話ですが。","今年のタバコ代、スマホ代より高くなってませんか？","「いつかやめよう」と思って何年経ちましたか？","タバコを吸うたびに血管が少し収縮しています。エクストリームスポーツですね。","近所のコンビニ店員があなたを見て「今日も来た」と思っています。","禁煙したらこの金額が毎月丸々貯まります。考えてみてください。","肺がキレイな人、本当に羨ましいですね。","このアプリを開くたびに記録が増えてますね。お疲れ様です（？）"];
+  let undoTimer = null;
+  function loadState() { try { const s=localStorage.getItem('tabako_pwa_v1'); if(s){const p=JSON.parse(s);state={...state,...p};state.times=(state.times||[]).map(Number);} } catch(e){} }
+  function saveState() { try{localStorage.setItem('tabako_pwa_v1',JSON.stringify(state));}catch(e){} }
+  function fmt(ms) { if(!ms||ms<0)return'--:--';const s=Math.floor(ms/1000),m=Math.floor(s/60),h=Math.floor(m/60);if(h>0)return`${h}h${String(m%60).padStart(2,'0')}m`;if(m>0)return`${m}分${String(s%60).padStart(2,'0')}秒`;return`${s}秒`; }
+  function render() {
+    document.getElementById('countNum').textContent=state.count;
+    const t=state.times;
+    document.getElementById('lastTime').textContent=t.length>0?fmt(Date.now()-t[t.length-1]):'--:--';
+    if(t.length>=2){let total=0;for(let i=1;i<t.length;i++)total+=t[i]-t[i-1];document.getElementById('avgTime').textContent=fmt(total/(t.length-1));}else{document.getElementById('avgTime').textContent='--:--';}
+    const ppc=state.price/state.perBox,todayCost=Math.round(state.count*ppc),totalCost=Math.round(state.totalCumulative*ppc);
+    document.getElementById('costToday').textContent=`¥${todayCost.toLocaleString()}`;
+    document.getElementById('costTotal').textContent=`¥${totalCost.toLocaleString()}`;
+    document.getElementById('thingCoffee').textContent=Math.floor(totalCost/600);
+    document.getElementById('thingRamen').textContent=Math.floor(totalCost/900);
+    document.getElementById('thingBeer').textContent=Math.floor(totalCost/550);
+    const gw=document.getElementById('goalWarning');
+    if(state.goal>0&&state.count>=state.goal){gw.classList.add('show');document.getElementById('goalWarningText').textContent=`💀 目標 ${state.goal}本 超えてます！`;document.getElementById('goalWarningSub').textContent=`あと${state.count-state.goal}本オーバー。もうやめましょう。`;}else{gw.classList.remove('show');}
+    state.count>=3?document.getElementById('horrorMsg').classList.add('show'):document.getElementById('horrorMsg').classList.remove('show');
+  }
+  function updateHorror(){if(state.count>=3)document.getElementById('horrorMsg').textContent='😈 '+HORROR[Math.floor(Math.random()*HORROR.length)];}
+  function addSmoke(e){
+    const r=document.createElement('div');r.className='ripple';r.style.left=(e.clientX||window.innerWidth/2)+'px';r.style.top=(e.clientY||window.innerHeight*0.85)+'px';document.body.appendChild(r);setTimeout(()=>r.remove(),600);
+    state.count++;state.totalCumulative++;state.times.push(Date.now());
+    const el=document.getElementById('countNum');el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');
+    if([1,5,10,15,20,25,30].includes(state.count))showMilestone();
+    const ub=document.getElementById('undoBtn');ub.classList.add('show');clearTimeout(undoTimer);undoTimer=setTimeout(()=>ub.classList.remove('show'),5000);
+    updateHorror();saveState();render();
+  }
+  function showMilestone(){const msgs={1:'1本目<br><small style="font-size:0.5em">まだセーフ（？）</small>',5:'5本！<br><small style="font-size:0.5em">そろそろヤバい</small>',10:'10本！！<br><small style="font-size:0.5em">1箱の半分</small>',15:'15本！！<br><small style="font-size:0.5em">肺泣いてる</small>',20:'1箱！！！<br><small style="font-size:0.5em">おめでとう（？）</small>'};const m=document.createElement('div');m.className='milestone';m.innerHTML=msgs[state.count]||`${state.count}本！<br><small style="font-size:0.5em">すごいね…（褒めてない）</small>`;document.body.appendChild(m);setTimeout(()=>m.remove(),1500);}
+  function undoLast(){if(state.count>0){state.count--;state.totalCumulative=Math.max(0,state.totalCumulative-1);state.times.pop();saveState();render();}document.getElementById('undoBtn').classList.remove('show');}
+  function openSettings(){document.getElementById('setPerBox').value=state.perBox;document.getElementById('setPrice').value=state.price;document.getElementById('setGoal').value=state.goal;document.getElementById('settingsOverlay').classList.add('show');}
+  function closeSettings(){state.perBox=parseInt(document.getElementById('setPerBox').value)||20;state.price=parseInt(document.getElementById('setPrice').value)||600;state.goal=parseInt(document.getElementById('setGoal').value)||0;saveState();document.getElementById('settingsOverlay').classList.remove('show');render();}
+  function overlayClick(e){if(e.target===document.getElementById('settingsOverlay'))closeSettings();}
+  function confirmReset(){if(confirm('今日のカウントをリセットします。累計は残ります。')){state.count=0;state.times=[];saveState();document.getElementById('settingsOverlay').classList.remove('show');render();}}
+  function confirmFullReset(){if(confirm('全データをリセット。累計もゼロになります。本当に？')){state.count=0;state.times=[];state.totalCumulative=0;saveState();document.getElementById('settingsOverlay').classList.remove('show');render();}}
+  function dismissBanner(){document.getElementById('installBanner').classList.remove('show');try{localStorage.setItem('tabako_banner_dismissed','1');}catch(e){}}
+  function maybeShowBanner(){const dismissed=localStorage.getItem('tabako_banner_dismissed');const isStandalone=window.navigator.standalone===true||window.matchMedia('(display-mode: standalone)').matches;if(!dismissed&&!isStandalone)document.getElementById('installBanner').classList.add('show');}
+  function createSmoke(){const bg=document.getElementById('smokeBg');for(let i=0;i<8;i++){const p=document.createElement('div');p.className='smoke-particle';const size=80+Math.random()*120;p.style.cssText=`width:${size}px;height:${size}px;left:${Math.random()*100}%;animation-duration:${8+Math.random()*12}s;animation-delay:${-Math.random()*15}s;`;bg.appendChild(p);}}
+  document.getElementById('smokeBtn').addEventListener('click',addSmoke);
+  document.getElementById('undoBtn').addEventListener('click',undoLast);
+  loadState();createSmoke();maybeShowBanner();updateHorror();render();
+  setInterval(render,1000);setInterval(updateHorror,30000);
+</script>
+</body>
+</html>
